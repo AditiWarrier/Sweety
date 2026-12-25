@@ -52,3 +52,13 @@ $$;
 CREATE OR REPLACE TRIGGER reading_report_version
 AFTER INSERT OR UPDATE OR DELETE ON public.glucose_readings
 FOR EACH ROW EXECUTE FUNCTION public.rotate_report_version();
+
+CREATE TABLE IF NOT EXISTS public.reminder_logs (
+  patient_id INTEGER NOT NULL,
+  patient_role TEXT GENERATED ALWAYS AS ('patient'::text) STORED,
+  reminder_date DATE NOT NULL,
+  recorded_readings SMALLINT NOT NULL CHECK (recorded_readings BETWEEN 0 AND 3),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (patient_id, reminder_date),
+  FOREIGN KEY (patient_id, patient_role) REFERENCES public.users(id, role) ON DELETE CASCADE
+);

@@ -5,9 +5,9 @@ export const slots = {
   after_dinner: 'After dinner',
 }
 
-export function calendarDate(now = new Date()) {
+export function calendarDate(now = new Date(), timeZone = process.env.APP_TIMEZONE || 'Asia/Kolkata') {
   return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: process.env.APP_TIMEZONE || 'Asia/Kolkata',
+    timeZone,
     year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(now)
 }
