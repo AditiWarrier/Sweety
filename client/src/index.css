@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: Lora;
+  src: url('@fontsource-variable/lora/files/lora-latin-wght-normal.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Lora;
+  src: url('@fontsource-variable/lora/files/lora-latin-wght-italic.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Sans';
+  src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+@theme static {
+  --color-midnight: #182d45;
+  --color-ocean: #365d78;
+  --color-mist: #e3ebef;
+  --color-ivory: #f5f3ee;
+  --color-cream: #fcfbf8;
+  --color-ink: #253645;
+  --color-muted: #526473;
+  --color-divider: #d5dadd;
+  --color-line: #85949e;
+  --color-danger: #943f43;
+  --color-success: #326554;
+  --color-focus: var(--color-ocean);
+  --color-nav: var(--color-muted);
+  --color-nav-active: var(--color-midnight);
+  --color-chart-1: var(--color-ocean);
+  --color-chart-2: #836c92;
+  --color-chart-3: #497c77;
+  --font-serif: Lora, Georgia, serif;
+  --font-sans: 'DM Sans', 'Segoe UI', system-ui, sans-serif;
+  --text-title: clamp(1.875rem, 3.25vw, 2.75rem);
+  --text-display: clamp(2.625rem, 4.65vw, 5rem);
+  --spacing-gutter: clamp(1.25rem, 4vw, 4rem);
+  --spacing-section: 2rem;
+  --spacing-control: 3.125rem;
+  --spacing-field: 1.125rem;
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --shadow-card: 0 4px 18px rgb(24 45 69 / 4%);
+}
+
+@layer base {
+  body { @apply bg-ivory text-ink font-sans tabular-nums; }
+  h1, h2 { @apply font-serif font-medium text-midnight tracking-[-0.035em] leading-tight; }
+  h1 { @apply text-title; }
+  h2 { @apply text-2xl; }
+  :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+  button { cursor: pointer; }
+}
+
+@layer components {
+  .card { @apply bg-cream border border-divider shadow-card rounded-card p-6; }
+  .field-label { @apply block mb-1.5 text-sm font-semibold text-ink; }
+  .control {
+    @apply block w-full bg-cream h-control px-4 rounded-control border border-line text-base placeholder:text-muted;
+  }
+  .control:is(:autofill, :-webkit-autofill) {
+    box-shadow: inset 0 0 0 100px var(--color-cream);
+    -webkit-text-fill-color: var(--color-ink);
+    caret-color: var(--color-ink);
+  }
+  .control.has-toggle { @apply pr-14; }
+  .control::-ms-reveal { display: none; }
+  .control[aria-invalid="true"] { @apply border-danger; }
+  .toggle { @apply absolute inset-y-0 right-0 w-12 grid place-items-center text-muted hover:text-midnight rounded-control; }
+  .hint, .error { @apply mt-1.5 text-sm text-muted; }
+  .error { @apply text-danger; }
+  .primary {
+    @apply flex justify-center items-center gap-3 mt-1 h-control px-6 bg-ocean text-cream font-semibold rounded-full hover:bg-midnight disabled:cursor-wait;
+  }
+  .wordmark { @apply inline-flex items-center gap-2 font-serif font-semibold text-[2rem] leading-none tracking-[-0.05em]; }
+  .wordmark svg { width: 1em; }
+
+  .auth { @apply min-h-dvh grid grid-cols-[47%_53%]; }
+  .identity {
+    @apply bg-midnight text-cream flex flex-col items-start;
+    padding-top: clamp(2.5rem, 7vh, 6rem);
+  }
+  .identity > :not(svg) { margin-inline: clamp(2rem, 6vw, 7rem); }
+  .brand-copy { @apply my-auto py-10; }
+  .tagline { @apply font-serif text-display leading-[1.1] tracking-[-0.04em]; }
+  .tagline em { @apply text-mist; }
+  .brand-copy p + p { @apply mt-6 text-mist leading-relaxed max-w-[35ch] lg:text-lg; }
+  .reading-lines { width: 100%; height: min(38vh, 24vw); color: #95bed6; }
+  .auth main { @apply grid place-items-center px-gutter py-section; }
+  .auth-content { @apply w-full max-w-[27rem]; }
+  .intro { @apply mt-2 text-muted; }
+  .auth form { @apply mt-section grid gap-field; }
+  .switch { @apply text-center mt-6 text-muted; }
+  .switch a { @apply text-ocean font-semibold underline-offset-4 underline hover:text-midnight; }
+  @media (max-height: 49rem) {
+    .auth { --spacing-field: 0.875rem; --spacing-section: 1.5rem; --spacing-control: 3rem; }
+  }
+  @media (max-width: 47.999rem) {
+    .auth { @apply block; }
+    .identity { @apply relative py-6 px-gutter; }
+    .identity .wordmark { @apply mx-0 text-[1.75rem]; }
+    .brand-copy { display: none; }
+    .reading-lines { @apply absolute right-0 top-0 w-[46%] h-full; mask-image: linear-gradient(to right, transparent, black 45%); }
+    .auth main { @apply pt-9; }
+  }
+}

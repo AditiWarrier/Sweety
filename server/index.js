@@ -1,8 +1,12 @@
 import express from 'express'
+import cors from 'cors'
 import authRoutes from './routes/auth.js'
 
 const app = express()
 const port = process.env.PORT || 3000
+
+const frontendOrigin = process.env.FRONTEND_ORIGIN
+app.use(cors({ origin: frontendOrigin ? [frontendOrigin] : false }))
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' })
