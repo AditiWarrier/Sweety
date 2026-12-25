@@ -1,5 +1,13 @@
 import bcrypt from 'bcrypt'
+import jwt from 'jsonwebtoken'
 import { pool } from '../db/pool.js'
+
+// Keep bcrypt work comparable for known and unknown email addresses.
+const dummyHash = await bcrypt.hash('unused', 12)
+
+function normalizeEmail(email) {
+  return email.trim().toLowerCase()
+}
 
 const emailPattern = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
 
@@ -22,7 +30,7 @@ export async function register(req, res) {
   }
 
   const name = req.body.name.trim()
-  const email = req.body.email.trim().toLowerCase()
+  const email = normalizeEmail(req.body.email)
   const { password } = req.body
 
   if (!name || name.includes('\0')) {
@@ -52,4 +60,59 @@ export async function register(req, res) {
     }
     throw error
   }
+}
+
+export async function login(req, res) {
+  if (req.is('application/json') === false) {
+    return res.status(415).json({ error: 'Send an application/json body.' })
+  }
+
+  const { email, password } = req.body ?? {}
+  if (typeof email !== 'string' || typeof password !== 'string' || !password) {
+    return res.status(400).json({ error: 'Email and password are required strings.' })
+  }
+
+  const normalizedEmail = normalizeEmail(email)
+  if (!validEmail(normalizedEmail)) {
+    return res.status(400).json({ error: 'Enter a valid email address.' })
+  }
+
+  const secret = process.env.JWT_SECRET
+  if (!secret || Buffer.byteLength(secret.trim()) < 32) {
+    return res.status(500).json({ error: 'Internal server error.' })
+  }
+
+  const { rows: [user] } = await pool.query(
+    `SELECT id, name, email, created_at, password_hash
+     FROM public.users WHERE email = $1`,
+    [normalizedEmail],
+  )
+  const matches = Buffer.byteLength(password) <= 72 &&
+    await bcrypt.compare(password, user?.password_hash ?? dummyHash)
+  if (!user || !matches) {
+    return res.status(401).json({ error: 'Invalid email or password.' })
+  }
+
+  const token = jwt.sign({}, secret, {
+    algorithm: 'HS256',
+    subject: String(user.id),
+    expiresIn: '24h',
+  })
+  const { id, name, created_at } = user
+  res.set('Cache-Control', 'no-store').json({
+    token,
+    user: { id, name, email: user.email, created_at },
+  })
+}
+
+export async function getMe(req, res) {
+  const { rows: [user] } = await pool.query(
+    'SELECT id, name, email, created_at FROM public.users WHERE id = $1',
+    [req.user.id],
+  )
+  if (!user) {
+    return res.status(401).json({ error: 'Unauthorized.' })
+  }
+
+  res.set('Cache-Control', 'no-store').json(user)
 }
