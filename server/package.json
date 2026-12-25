@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "db:init": "node db/init.js"
+    "db:init": "node db/init.js",
+    "test": "node --test test/readings.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

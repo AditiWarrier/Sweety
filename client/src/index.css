@@ -61,6 +61,8 @@
 }
 
 @layer components {
+  .diary-link { @apply text-ocean font-semibold text-sm min-h-11 enabled:hover:underline underline-offset-4; }
+  .day-step { @apply size-11 text-2xl text-ocean disabled:opacity-40 disabled:cursor-default; }
   .card { @apply bg-cream border border-divider shadow-card rounded-card p-6; }
   .field-label { @apply block mb-1.5 text-sm font-semibold text-ink; }
   .control {

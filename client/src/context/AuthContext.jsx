@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { api, tokenKey } from '../api/client'
+import { diaryDateKey } from '../pages/diary'
 
 export const AuthContext = createContext(null)
 
@@ -14,6 +15,7 @@ export function AuthProvider({ children }) {
 
   function logout() {
     sessionStorage.removeItem(tokenKey)
+    sessionStorage.removeItem(diaryDateKey)
     setUser(null)
     setVerificationFailed(false)
   }
