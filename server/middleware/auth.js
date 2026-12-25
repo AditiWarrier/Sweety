@@ -1,4 +1,12 @@
 import jwt from 'jsonwebtoken'
+import { pool } from '../db/pool.js'
+
+export async function requireAccount(req, res, next) {
+  res.set('Cache-Control', 'no-store')
+  const result = await pool.query('SELECT 1 FROM public.users WHERE id = $1', [req.user.id])
+  if (!result.rowCount) return res.status(401).json({ error: 'Unauthorized.' })
+  next()
+}
 
 export function authenticate(req, res, next) {
   const match = /^Bearer +([^\s,]+)$/i.exec(req.get('Authorization') ?? '')

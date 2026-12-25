@@ -61,6 +61,9 @@
 }
 
 @layer components {
+  .nav-link {
+    @apply px-4 py-2.5 rounded-full font-semibold text-nav hover:text-nav-active aria-[current=page]:bg-mist aria-[current=page]:text-nav-active;
+  }
   .diary-link { @apply text-ocean font-semibold text-sm min-h-11 enabled:hover:underline underline-offset-4; }
   .day-step { @apply size-11 text-2xl text-ocean disabled:opacity-40 disabled:cursor-default; }
   .card { @apply bg-cream border border-divider shadow-card rounded-card p-6; }

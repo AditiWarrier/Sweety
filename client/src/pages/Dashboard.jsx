@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getReadings, readingError } from '../api/readings'
 import ReadingDialog from '../components/ReadingDialog'
-import { diaryDateKey, displayDate, restoreDiaryDate, shiftDay, slots, today } from './diary'
+import DateNavigation from '../components/DateNavigation'
+import ReportSummary from '../components/ReportSummary'
+import useToday from '../hooks/useToday'
+import { diaryDateKey, displayDate, restoreSelection, slots } from './diary'
 
 function SlotIcon({ slot }) {
   const paths = {
@@ -21,8 +24,8 @@ function SlotIcon({ slot }) {
 
 export default function Dashboard() {
   const { user } = useAuth()
-  const [currentDay, setCurrentDay] = useState(today)
-  const [day, setDay] = useState(() => restoreDiaryDate(user.id, currentDay))
+  const currentDay = useToday()
+  const [day, setDay] = useState(() => restoreSelection(diaryDateKey, user.id, currentDay).date)
   const [readings, setReadings] = useState(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -32,11 +35,6 @@ export default function Dashboard() {
   useEffect(() => {
     sessionStorage.setItem(diaryDateKey, JSON.stringify({ userId: user.id, date: day }))
   }, [user.id, day])
-
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentDay(today()), 30000)
-    return () => clearInterval(timer)
-  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -70,19 +68,7 @@ export default function Dashboard() {
           <span aria-hidden="true" className="text-xl">+</span> Add reading
         </button>
       </div>
-      <div className="flex flex-wrap items-center gap-3 my-6">
-        <div className="flex items-center rounded-control bg-cream border border-divider">
-          <button className="day-step" aria-label="Previous day" disabled={day === '0001-01-01'}
-            onClick={() => refresh(shiftDay(day, -1))}>‹</button>
-          <input type="date" aria-label="Diary date" min="0001-01-01" max={currentDay}
-            className="bg-transparent text-center font-medium min-w-0" value={day}
-            onChange={event => refresh(event.target.value)} />
-          <button className="day-step" aria-label="Next day" disabled={day >= currentDay}
-            onClick={() => refresh(shiftDay(day, 1))}>›</button>
-        </div>
-        <button className="diary-link disabled:text-muted" disabled={day === currentDay}
-          onClick={() => refresh(currentDay)}>Today</button>
-      </div>
+      <DateNavigation label="Diary date" day={day} currentDay={currentDay} onChange={refresh} />
       {message && <p className="mb-4 text-success" role="status">{message}</p>}
       {error ? (
         <div className="card">
@@ -123,6 +109,10 @@ export default function Dashboard() {
           </ul>
         </section>
       )}
+      <section className="mt-section" aria-labelledby="daily-heading">
+        <h2 id="daily-heading" className="mb-4">Daily summary</h2>
+        <ReportSummary key={revision} date={day} type="daily" />
+      </section>
       {action && <ReadingDialog action={action} day={day} readings={readings} today={currentDay}
         onClose={() => setAction(null)} onSaved={refresh} />}
     </>

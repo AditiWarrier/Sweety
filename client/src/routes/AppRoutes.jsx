@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import AppLayout from '../layouts/AppLayout'
 import AuthPage from '../pages/AuthPage'
 import Dashboard from '../pages/Dashboard'
+import Reports from '../pages/Reports'
 import ProtectedRoute from './ProtectedRoute'
 import { useAuth } from '../context/AuthContext'
 
@@ -31,6 +32,7 @@ export default function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="dashboard" element={<Dashboard />} />
+          <Route path="reports" element={<Reports />} />
         </Route>
       </Route>
       <Route path="*" element={home} />

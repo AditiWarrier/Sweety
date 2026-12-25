@@ -15,22 +15,24 @@ export function today() {
 }
 
 export const diaryDateKey = 'sweety.diaryDate'
+export const reportKey = 'sweety.report'
 
-export function restoreDiaryDate(userId, currentDay) {
+export function restoreSelection(key, userId, currentDay) {
+  const fallback = { date: currentDay }
   let saved
   try {
-    saved = JSON.parse(sessionStorage.getItem(diaryDateKey))
+    saved = JSON.parse(sessionStorage.getItem(key))
   } catch {
-    return currentDay
+    return fallback
   }
-  if (saved?.userId !== userId) return currentDay
+  if (saved?.userId !== userId) return fallback
   const { date } = saved
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-      date < '0001-01-01' || date > currentDay) return currentDay
+      date < '0001-01-01' || date > currentDay) return fallback
 
   // Round-trip to reject dates the browser would normalize, such as February 30.
   const parsed = new Date(date + 'T00:00:00Z')
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(date) ? date : currentDay
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(date) ? saved : fallback
 }
 
 // Calendar arithmetic stays in UTC throughout, independent of the browser's zone.

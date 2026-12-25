@@ -2,6 +2,7 @@ import express from 'express'
 import cors from 'cors'
 import authRoutes from './routes/auth.js'
 import readingsRoutes from './routes/readings.js'
+import reportsRoutes from './routes/reports.js'
 
 export const app = express()
 
@@ -14,6 +15,7 @@ app.get('/health', (req, res) => {
 
 app.use('/api/auth', authRoutes)
 app.use('/api/readings', readingsRoutes)
+app.use('/api/reports', reportsRoutes)
 
 app.use((error, req, res, next) => {
   if (error.type === 'entity.parse.failed') {
