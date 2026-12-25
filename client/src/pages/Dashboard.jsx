@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getReadings, readingError } from '../api/readings'
 import ReadingDialog from '../components/ReadingDialog'
+import ReadingHistory from '../components/ReadingHistory'
 import DateNavigation from '../components/DateNavigation'
 import ReportSummary from '../components/ReportSummary'
 import useToday from '../hooks/useToday'
@@ -31,6 +32,7 @@ export default function Dashboard() {
   const [message, setMessage] = useState('')
   const [action, setAction] = useState(null)
   const [revision, setRevision] = useState(0)
+  const [historyRevision, setHistoryRevision] = useState(0)
 
   useEffect(() => {
     sessionStorage.setItem(diaryDateKey, JSON.stringify({ userId: user.id, date: day }))
@@ -117,8 +119,12 @@ export default function Dashboard() {
           <ReportSummary key={revision} date={day} type="daily" />
         </section>
       </div>
+      <ReadingHistory key={user.id} revision={historyRevision} />
       {action && <ReadingDialog action={action} day={day} readings={readings} today={currentDay}
-        onClose={() => setAction(null)} onSaved={refresh} />}
+        onClose={() => setAction(null)} onSaved={(date, feedback) => {
+          setHistoryRevision(value => value + 1)
+          refresh(date, feedback)
+        }} />}
     </>
   )
 }

@@ -7,6 +7,11 @@ export async function getReadings(date, signal) {
   return data
 }
 
+export async function getReadingHistory(page, limit, signal) {
+  const { data } = await api.get('/readings', { ...auth, params: { page, limit }, signal })
+  return data
+}
+
 export async function getReading(id) {
   return (await api.get(`/readings/${id}`, auth)).data
 }

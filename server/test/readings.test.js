@@ -33,6 +33,83 @@ const api = (method, path, body, status, message, token = alice.token) =>
   check(method, '/readings' + path, token, body, status, message)
 const create = (fields, token) => api('POST', '', { ...reading, ...fields }, 201, null, token)
 
+test('pagination rejects malformed, repeated, unsafe and excessive parameters', async () => {
+  for (const key of ['page', 'limit']) {
+    for (const value of ['', '0', '-1', '01', '1.2', '1e2', '%201', 'abc', '9007199254740992', '1&' + key + '=2']) {
+      const result = await api('GET', `?${key}=${value}`, null, 400)
+      assert.match(result.error, new RegExp(key, 'i'))
+    }
+  }
+  await api('GET', '?limit=51', null, 400)
+  await api('GET', '?limit=50&page=20002', null, 400)
+  await api('GET', '?limit=50&page=9007199254740991', null, 400)
+  await api('GET', '?page=1&date=2023-02-29', null, 400)
+  await api('GET', '?page=1', null, 401, null, null)
+})
+
+test('empty history, optional defaults, maximum limit and beyond-end pages', async () => {
+  const { token } = await account('EmptyHistory')
+  for (const [query, page, limit] of [['limit=50', 1, 50], ['page=1', 1, 10], ['page=20001&limit=50', 20001, 50]]) {
+    assert.deepEqual(await api('GET', '?' + query, null, 200, null, token), {
+      readings: [], pagination: { page, limit, total: 0, totalPages: 0, hasNextPage: false, hasPreviousPage: false },
+    })
+  }
+})
+
+test('stable, isolated history traversal, date filter and complete unpaginated reports', async () => {
+  const { token } = await account('History')
+  const list = query => api('GET', query, null, 200, null, token)
+  const expected = []
+  for (let day = 1; day <= 6; day++) {
+    for (const slot of slots.toReversed()) {
+      expected.unshift(await create({ reading_date: '2020-04-0' + day, slot, glucose_value: 100 + day }, token))
+    }
+  }
+  assert.deepEqual(await list(''), expected)
+  const rows = []
+  for (const page of [1, 2, 3, 4]) {
+    const result = await list(`?page=${page}&user_id=${alice.id}`)
+    assert.deepEqual(result.pagination, {
+      page, limit: 10, total: 24, totalPages: 3, hasNextPage: page < 3, hasPreviousPage: page > 1,
+    })
+    assert.deepEqual(result.readings, expected.slice((page - 1) * 10, page * 10))
+    rows.push(...result.readings)
+  }
+  assert.deepEqual(rows, expected)
+  assert.deepEqual((await list('?limit=50')).readings, expected)
+  const filter = '?date=2020-04-04'
+  assert.deepEqual(await list(filter), expected.slice(8, 12))
+  const filtered = await list(filter + '&limit=2&page=2')
+  assert.equal(filtered.pagination.total, 4)
+  assert.deepEqual(filtered.readings, expected.slice(10, 12))
+  for (const path of ['month-to-date?date=2020-04-06', 'monthly?date=2020-05-01']) {
+    const report = await check('GET', '/reports/' + path, token, null, 200)
+    assert.equal(report.count, 24)
+    assert.equal(report.average, 103.5)
+    assert.deepEqual(report.trend.slice(0, 6).map(day => [day.count, day.average]),
+      [[4, 101], [4, 102], [4, 103], [4, 104], [4, 105], [4, 106]])
+  }
+})
+
+test('history totals and page membership after creates, date moves and deletes', async t => {
+  const { token } = await account('Moving')
+  const list = query => api('GET', query, null, 200, null, token)
+  const first = await create({}, token)
+  const second = await create({ reading_date: '2024-03-01' }, token)
+  const result = await list('?limit=1')
+  t.diagnostic(JSON.stringify(result))
+  assert.deepEqual(result.readings, [second])
+  assert.equal(result.pagination.total, 2)
+  await api('PUT', '/' + first.id, { ...reading, reading_date: '2024-03-02' }, 200, null, token)
+  assert.equal((await list('?limit=1')).readings[0].id, first.id)
+  assert.equal((await list('?limit=1&date=2024-02-29')).pagination.total, 0)
+  await api('DELETE', '/' + second.id, null, 200, null, token)
+  const last = await list('?limit=1&page=2')
+  assert.deepEqual(last.readings, [])
+  assert.equal(last.pagination.totalPages, 1)
+  assert.equal(last.pagination.total, 1)
+})
+
 test('Kolkata midnight and configurable calendar timezone', () => {
   assert.equal(calendarDate(new Date('2024-02-29T18:29:59Z')), '2024-02-29')
   const midnight = new Date('2024-02-29T18:30:00Z')

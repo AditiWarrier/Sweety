@@ -5,20 +5,54 @@ import { dateError, readingError, slots } from '../validation/readings.js'
 const fields = `id, user_id, to_char(reading_date, 'YYYY-MM-DD') AS reading_date,
                 slot, glucose_value, created_at, updated_at`
 const notFound = { error: 'Reading not found.' }
+const maxOffset = 1_000_000
+const positiveInteger = value =>
+  typeof value === 'string' && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value))
 
 export async function listReadings(req, res) {
-  const { date } = req.query
+  const { date, page, limit } = req.query
   if (date !== undefined) {
     const error = dateError(date)
     if (error) return res.status(400).json({ error })
   }
+  const params = [req.user.id, date ?? null, Object.keys(slots)]
+  const matching = `FROM public.glucose_readings
+                    WHERE user_id = $1 AND ($2::date IS NULL OR reading_date = $2)`
+  const order = 'ORDER BY reading_date DESC, array_position($3::text[], slot), id'
+  if (page === undefined && limit === undefined) {
+    const { rows } = await pool.query(`SELECT ${fields} ${matching} ${order}`, params)
+    return res.json(rows)
+  }
+
+  if (page !== undefined && !positiveInteger(page)) {
+    return res.status(400).json({ error: 'Page must be a positive integer.' })
+  }
+  if (limit !== undefined && (!positiveInteger(limit) || Number(limit) > 50)) {
+    return res.status(400).json({ error: 'Limit must be an integer from 1 to 50.' })
+  }
+  const current = Number(page ?? 1)
+  const size = Number(limit ?? 10)
+  if (current - 1 > Math.floor(maxOffset / size)) {
+    return res.status(400).json({ error: 'Page offset cannot exceed 1,000,000 readings.' })
+  }
+
+  // One snapshot. The count survives even when the requested page is empty.
   const { rows } = await pool.query(
-    `SELECT ${fields} FROM public.glucose_readings
-     WHERE user_id = $1 AND ($2::date IS NULL OR reading_date = $2)
-     ORDER BY glucose_readings.reading_date DESC, array_position($3::text[], slot)`,
-    [req.user.id, date ?? null, Object.keys(slots)],
+    `SELECT totals.total, page_rows.*
+     FROM (SELECT COUNT(*)::integer AS total ${matching}) totals
+     LEFT JOIN (SELECT ${fields} ${matching} ${order} LIMIT $4 OFFSET $5) page_rows ON true
+     ${order}`,
+    [...params, size, (current - 1) * size],
   )
-  res.json(rows)
+  const { total } = rows[0]
+  const totalPages = Math.ceil(total / size)
+  res.json({
+    readings: rows[0].id === null ? [] : rows.map(({ total, ...reading }) => reading),
+    pagination: {
+      page: current, limit: size, total, totalPages,
+      hasNextPage: current < totalPages, hasPreviousPage: current > 1 && total > 0,
+    },
+  })
 }
 
 export async function getReading(req, res) {
