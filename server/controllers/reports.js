@@ -12,6 +12,22 @@ const dailyReadings = `,
     'glucose_value', glucose_value
   ) ORDER BY array_position($4::text[], slot)), '[]'::json) AS readings`
 
+// Integer offsets keep the calendar in PostgreSQL DATE arithmetic.
+const trend = `,
+  (SELECT json_agg(json_build_object(
+     'date', to_char(day, 'YYYY-MM-DD'),
+     'average', average,
+     'count', COALESCE(count, 0)
+   ) ORDER BY day)
+   FROM (
+     SELECT $2::date + n AS day
+     FROM generate_series(0, $3::date - $2::date) AS dates(n)
+   ) calendar
+   LEFT JOIN (
+     SELECT reading_date, ROUND(AVG(glucose_value), 1) AS average, COUNT(*) AS count
+     FROM period GROUP BY reading_date
+   ) totals ON reading_date = day) AS trend`
+
 export function report(type) {
   return async (req, res) => {
     const { date } = req.query
@@ -27,13 +43,17 @@ export function report(type) {
     if (daily) params.push(Object.keys(slots))
 
     const { rows: [summary] } = await pool.query(
-      `SELECT MAX(glucose_value) AS highest,
+      `WITH period AS (
+         SELECT id, reading_date, slot, glucose_value
+         FROM public.glucose_readings
+         WHERE user_id = $1 AND reading_date BETWEEN $2 AND $3
+       )
+       SELECT MAX(glucose_value) AS highest,
               MIN(glucose_value) AS lowest,
               ROUND(AVG(glucose_value), 1)::float8 AS average,
               COUNT(*)::integer AS count
-              ${daily ? dailyReadings : ''}
-       FROM public.glucose_readings
-       WHERE user_id = $1 AND reading_date BETWEEN $2 AND $3`,
+              ${daily ? dailyReadings : trend}
+       FROM period`,
       params,
     )
     res.json({ report_type: type, selected_date: date, ...range, ...summary })

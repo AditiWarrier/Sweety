@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { getReport } from '../api/reports'
 import { displayDate, slots } from '../pages/diary'
+
+const GlucoseTrend = lazy(() => import('./GlucoseTrend'))
 
 function Statistic({ label, value, glucose = true }) {
   return (
@@ -81,6 +83,11 @@ export default function ReportSummary({ type, date, detailed = false }) {
             <Statistic label="Total readings" value={count} glucose={false} />
           </dl>
           {detailed && report.report_type === 'daily' && <Breakdown readings={report.readings} />}
+          {detailed && report.trend && (
+            <Suspense fallback={<p role="status" className="mt-section">Loading chart…</p>}>
+              <GlucoseTrend trend={report.trend} />
+            </Suspense>
+          )}
         </>
       )}
     </div>

@@ -6,6 +6,13 @@ import { account, alice, bob, check, pool, request } from './fixture.js'
 const endpoints = ['daily', 'month-to-date', 'monthly']
 const empty = { highest: null, lowest: null, average: null, count: 0 }
 
+function expectedTrend(end, recorded = {}) {
+  return Array.from({ length: Number(end.slice(-2)) }, (_, index) => ({
+    date: end.slice(0, 8) + String(index + 1).padStart(2, '0'),
+    average: null, count: 0, ...recorded[index + 1],
+  }))
+}
+
 async function add(reading_date, slot, glucose_value, user = alice) {
   const body = { reading_date, slot, glucose_value }
   const { id } = await check('POST', '/readings', user.token, body, 201)
@@ -49,10 +56,12 @@ test('month-to-date: both boundaries included, every reading weighted equally', 
     report_type: 'month_to_date', selected_date: '2023-10-15',
     start_date: '2023-10-01', end_date: '2023-10-15',
     highest: 130, lowest: 90, average: 113.3, count: 3,
+    trend: expectedTrend('2023-10-15', { 1: { average: 90, count: 1 }, 15: { average: 125, count: 2 } }),
   })
   const first = await get('month-to-date', '2023-10-01')
   assert.equal(first.start_date, first.end_date)
   assert.equal(first.count, 1)
+  assert.deepEqual(first.trend, [{ date: '2023-10-01', average: 90, count: 1 }])
   const last = await get('month-to-date', '2023-10-31')
   assert.equal(last.count, 4)
   assert.equal(last.end_date, '2023-10-31')
@@ -67,6 +76,7 @@ test('monthly: only the entire previous calendar month', async () => {
     assert.deepEqual(await get('monthly', selected_date), {
       report_type: 'monthly', selected_date, start_date: '2022-09-01', end_date: '2022-09-30',
       highest: 142, lowest: 101, average: 121.5, count: 2,
+      trend: expectedTrend('2022-09-30', { 1: { average: 101, count: 1 }, 30: { average: 142, count: 1 } }),
     })
   }
 })
@@ -81,6 +91,7 @@ test('empty reports, year transitions and February in leap and common years', as
   ]) {
     assert.deepEqual(await get('monthly', date), {
       report_type: 'monthly', selected_date: date, start_date: first, end_date: last, ...empty,
+      trend: expectedTrend(last),
     })
   }
   const date = '2012-02-29'
@@ -89,6 +100,7 @@ test('empty reports, year transitions and February in leap and common years', as
   })
   assert.deepEqual(await get('month-to-date', date), {
     report_type: 'month_to_date', selected_date: date, start_date: '2012-02-01', end_date: date, ...empty,
+    trend: expectedTrend(date),
   })
 })
 
@@ -144,6 +156,7 @@ test('reports ignore user overrides and isolate accounts', async () => {
     assert.equal(result.lowest, 111)
     assert.equal(result.average, 111)
     if (type === 'daily') assert.deepEqual(result.readings, [own])
+    else assert.deepEqual(result.trend, expectedTrend(result.end_date, { 3: { average: 111, count: 1 } }))
     assert.equal((await get(type, selected, bob)).average, 222)
   }
 })
@@ -155,6 +168,7 @@ test('subsequent reports reflect creates, edits, date moves and deletes', async 
       const result = await get(type, type === 'monthly' ? '2018-06-15' : date)
       assert.equal(result.count, value === null ? 0 : 1)
       assert.equal(result.average, value)
+      if (type !== 'daily') assert.deepEqual(result.trend[0], { date, average: value, count: result.count })
     }
   }
   await verify(null)
@@ -170,6 +184,31 @@ test('subsequent reports reflect creates, edits, date moves and deletes', async 
   assert.equal((await get('daily', moved)).count, 1)
   await check('DELETE', path, alice.token, null, 200)
   assert.equal((await get('daily', moved)).count, 0)
+})
+
+test('daily trend rounds per day, preserves gaps and weights individual readings', async t => {
+  await add('2016-03-03', 'after_dinner', 140)
+  await add('2016-03-01', 'morning_fasting', 102)
+  await add('2016-03-01', 'after_lunch', 120)
+  await add('2016-03-01', 'after_dinner', 130)
+  const result = await get('month-to-date', '2016-03-03')
+  assert.deepEqual(result.trend, [
+    { date: '2016-03-01', average: 117.3, count: 3 },
+    { date: '2016-03-02', average: null, count: 0 },
+    { date: '2016-03-03', average: 140, count: 1 },
+  ])
+  assert.equal(result.average, 123)
+  t.diagnostic(JSON.stringify(result))
+})
+
+test('moving and deleting a leap day reading refreshes both monthly trends', async () => {
+  const row = await add('2016-01-31', 'after_lunch', 112)
+  const path = '/readings/' + row.id
+  await check('PUT', path, alice.token, { reading_date: '2016-02-29', slot: row.slot, glucose_value: 118 }, 200)
+  assert.deepEqual((await get('monthly', '2016-02-01')).trend, expectedTrend('2016-01-31'))
+  assert.deepEqual((await get('monthly', '2016-03-01')).trend.at(-1), { date: '2016-02-29', average: 118, count: 1 })
+  await check('DELETE', path, alice.token, null, 200)
+  assert.deepEqual((await get('monthly', '2016-03-01')).trend, expectedTrend('2016-02-29'))
 })
 
 test('report database failures return a generic error', async t => {
