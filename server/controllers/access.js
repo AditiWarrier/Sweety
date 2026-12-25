@@ -55,10 +55,11 @@ export async function authorizedPatient(req, res, next) {
   const { patientId } = req.params
   if (!validId(patientId)) return res.status(400).json({ error: 'Invalid patient ID.' })
   const result = await pool.query(
-    'SELECT 1 FROM public.doctor_patients WHERE doctor_id = $1 AND patient_id = $2',
+    'SELECT report_version FROM public.doctor_patients JOIN public.users ON id = patient_id WHERE doctor_id = $1 AND patient_id = $2',
     [req.user.id, patientId],
   )
   if (!result.rowCount) return res.status(403).json({ error: 'Patient access is no longer available.' })
+  req.reportVersion = result.rows[0].report_version
   req.patientId = Number(patientId)
   next()
 }

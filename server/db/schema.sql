@@ -36,3 +36,19 @@ CREATE TABLE IF NOT EXISTS public.doctor_patients (
   FOREIGN KEY (patient_id, patient_role) REFERENCES public.users(id, role) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS doctor_patients_patient ON public.doctor_patients (patient_id);
+
+-- Version changes commit (or roll back) with the reading, including seed inserts.
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS report_version UUID NOT NULL DEFAULT gen_random_uuid();
+
+CREATE OR REPLACE FUNCTION public.rotate_report_version() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE public.users SET report_version = gen_random_uuid()
+  WHERE id IN (OLD.user_id, NEW.user_id);
+  RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER reading_report_version
+AFTER INSERT OR UPDATE OR DELETE ON public.glucose_readings
+FOR EACH ROW EXECUTE FUNCTION public.rotate_report_version();

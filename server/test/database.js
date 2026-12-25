@@ -41,6 +41,7 @@ export async function startDatabase() {
       throw new Error('Temporary database port mismatch')
     }
     Object.assign(process.env, {
+      REDIS_URL: '', REPORT_CACHE_DEBUG: 'false', NODE_ENV: 'test',
       PGHOST: '127.0.0.1', PGPORT: String(port), PGDATABASE: 'postgres',
       PGUSER: role, PGPASSWORD: password, PGSSLMODE: 'disable',
       JWT_SECRET: randomBytes(32).toString('hex'), APP_TIMEZONE: 'Asia/Kolkata',

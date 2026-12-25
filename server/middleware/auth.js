@@ -3,8 +3,9 @@ import { pool } from '../db/pool.js'
 
 export async function requireAccount(req, res, next) {
   res.set('Cache-Control', 'no-store')
-  const result = await pool.query('SELECT role FROM public.users WHERE id = $1', [req.user.id])
+  const result = await pool.query('SELECT role, report_version FROM public.users WHERE id = $1', [req.user.id])
   if (!result.rowCount) return res.status(401).json({ error: 'Unauthorized.' })
+  req.reportVersion = result.rows[0].report_version
   req.user.role = result.rows[0].role
   next()
 }
