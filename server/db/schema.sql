@@ -18,3 +18,21 @@ CREATE TABLE IF NOT EXISTS public.glucose_readings (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (user_id, reading_date, slot)
 );
+
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL
+  DEFAULT 'patient' CHECK (role IN ('patient', 'doctor'));
+
+-- Composite keys enforce role membership even for direct database writes.
+CREATE UNIQUE INDEX IF NOT EXISTS users_id_role ON public.users (id, role);
+
+CREATE TABLE IF NOT EXISTS public.doctor_patients (
+  doctor_id INTEGER NOT NULL,
+  patient_id INTEGER NOT NULL,
+  doctor_role TEXT GENERATED ALWAYS AS ('doctor'::text) STORED,
+  patient_role TEXT GENERATED ALWAYS AS ('patient'::text) STORED,
+  PRIMARY KEY (doctor_id, patient_id),
+  CHECK (doctor_id <> patient_id),
+  FOREIGN KEY (doctor_id, doctor_role) REFERENCES public.users(id, role) ON DELETE CASCADE,
+  FOREIGN KEY (patient_id, patient_role) REFERENCES public.users(id, role) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS doctor_patients_patient ON public.doctor_patients (patient_id);

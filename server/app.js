@@ -1,4 +1,5 @@
 import express from 'express'
+import accessRoutes from './routes/access.js'
 import cors from 'cors'
 import authRoutes from './routes/auth.js'
 import readingsRoutes from './routes/readings.js'
@@ -13,6 +14,7 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' })
 })
 
+app.use('/api', accessRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/readings', readingsRoutes)
 app.use('/api/reports', reportsRoutes)

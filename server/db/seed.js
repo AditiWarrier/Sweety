@@ -7,23 +7,23 @@ import { reportRange } from '../utils/reportRange.js'
 // Public demonstration credentials, never used for other accounts.
 const email = 'sweety.demo@example.com'
 const password = 'SweetyDemo123!'
-const conflict = 'Demo email already exists with a different password. No changes made.'
+const conflict = 'Demo email already exists with a different password, role or name. No changes made.'
 
-async function demoUser(client) {
+async function demoUser(client, name, email, password, role) {
   const inserted = await client.query(
-    `INSERT INTO public.users (name, email, password_hash)
-     VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING RETURNING id`,
-    ['Sweety Demo', email, await bcrypt.hash(password, 12)],
+    `INSERT INTO public.users (name, email, password_hash, role)
+     VALUES ($1, $2, $3, $4) ON CONFLICT (email) DO NOTHING RETURNING id`,
+    [name, email, await bcrypt.hash(password, 12), role],
   )
-  if (inserted.rowCount) return inserted.rows[0].id
+  if (inserted.rowCount) return { id: inserted.rows[0].id, created: true }
 
   const { rows: [user] } = await client.query(
-    'SELECT id, password_hash FROM public.users WHERE email = $1 FOR UPDATE', [email],
+    'SELECT id, name, role, password_hash FROM public.users WHERE email = $1 FOR UPDATE', [email],
   )
-  if (!user || !await bcrypt.compare(password, user.password_hash)) {
+  if (!user || user.role !== role || user.name !== name || !await bcrypt.compare(password, user.password_hash)) {
     throw new Error(conflict)
   }
-  return user.id
+  return { id: user.id, created: false }
 }
 
 function generateReadings(start, today, occupiedToday) {
@@ -57,7 +57,15 @@ async function seed() {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
-    const userId = await demoUser(client)
+    const { id: userId } = await demoUser(client, 'Sweety Demo', email, password, 'patient')
+    const doctor = await demoUser(client, 'Sweety Doctor', 'sweety.doctor@example.com', 'SweetyDoctor123!', 'doctor')
+    // Only the first creation of the demo doctor establishes consent.
+    if (doctor.created) {
+      await client.query(
+        'INSERT INTO public.doctor_patients (doctor_id, patient_id) VALUES ($1, $2)',
+        [doctor.id, userId],
+      )
+    }
     const { rows } = await client.query(
       'SELECT slot FROM public.glucose_readings WHERE user_id = $1 AND reading_date = $2',
       [userId, today],

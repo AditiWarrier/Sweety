@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { api, tokenKey } from '../api/client'
-import { diaryDateKey, reportKey } from '../pages/diary'
+import { diaryDateKey, doctorReportKey, reportKey } from '../pages/diary'
 
 export const AuthContext = createContext(null)
 
@@ -17,15 +17,23 @@ export function AuthProvider({ children }) {
     sessionStorage.removeItem(tokenKey)
     sessionStorage.removeItem(diaryDateKey)
     sessionStorage.removeItem(reportKey)
+    sessionStorage.removeItem(doctorReportKey)
     setUser(null)
     setVerificationFailed(false)
   }
 
   async function login(credentials) {
     const { data } = await api.post('/auth/login', credentials)
+    sessionStorage.removeItem(doctorReportKey)
     sessionStorage.setItem(tokenKey, data.token)
     setUser(data.user)
   }
+
+  useEffect(() => {
+    if (!loading && !verificationFailed && user?.role !== 'doctor') {
+      sessionStorage.removeItem(doctorReportKey)
+    }
+  }, [loading, verificationFailed, user])
 
   useEffect(() => {
     if (!user) return
@@ -77,7 +85,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, verificationFailed, retry, login, logout }}>
+    <AuthContext.Provider value={{ user, isDoctor: user?.role === 'doctor', loading, verificationFailed, retry, login, logout }}>
       {children}
     </AuthContext.Provider>
   )

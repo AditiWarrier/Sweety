@@ -1,10 +1,10 @@
 import express from 'express'
-import { authenticate, requireAccount } from '../middleware/auth.js'
+import { authenticate, requireAccount, requireRole } from '../middleware/auth.js'
 import { listReadings, getReading, saveReading, deleteReading } from '../controllers/readings.js'
 
 const router = express.Router()
 
-router.use(authenticate, requireAccount)
+router.use(authenticate, requireAccount, requireRole('patient'))
 
 router.param('id', (req, res, next, id) => {
   if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647) {

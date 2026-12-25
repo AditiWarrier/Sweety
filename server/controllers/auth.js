@@ -11,7 +11,7 @@ function normalizeEmail(email) {
 
 const emailPattern = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
 
-function validEmail(email) {
+export function validEmail(email) {
   const local = email.split('@')[0]
   return email.length <= 254 && local.length <= 64 &&
     !local.startsWith('.') && !local.endsWith('.') && !local.includes('..') &&
@@ -21,6 +21,10 @@ function validEmail(email) {
 export async function register(req, res) {
   if (req.is('application/json') === false) {
     return res.status(415).json({ error: 'Send an application/json body.' })
+  }
+
+  if ((req.body?.role !== undefined && req.body.role !== 'patient') || req.query.role !== undefined) {
+    return res.status(400).json({ error: 'Registration is for patients only.' })
   }
 
   for (const field of ['name', 'email', 'password']) {
@@ -50,7 +54,7 @@ export async function register(req, res) {
     const { rows } = await pool.query(
       `INSERT INTO public.users (name, email, password_hash)
        VALUES ($1, $2, $3)
-       RETURNING id, name, email, created_at`,
+       RETURNING id, name, email, role, created_at`,
       [name, email, hash],
     )
     res.status(201).json({ user: rows[0] })
@@ -83,7 +87,7 @@ export async function login(req, res) {
   }
 
   const { rows: [user] } = await pool.query(
-    `SELECT id, name, email, created_at, password_hash
+    `SELECT id, name, email, role, created_at, password_hash
      FROM public.users WHERE email = $1`,
     [normalizedEmail],
   )
@@ -101,13 +105,13 @@ export async function login(req, res) {
   const { id, name, created_at } = user
   res.set('Cache-Control', 'no-store').json({
     token,
-    user: { id, name, email: user.email, created_at },
+    user: { id, name, email: user.email, role: user.role, created_at },
   })
 }
 
 export async function getMe(req, res) {
   const { rows: [user] } = await pool.query(
-    'SELECT id, name, email, created_at FROM public.users WHERE id = $1',
+    'SELECT id, name, email, role, created_at FROM public.users WHERE id = $1',
     [req.user.id],
   )
   if (!user) {

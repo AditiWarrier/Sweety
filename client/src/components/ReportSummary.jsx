@@ -32,7 +32,7 @@ function Breakdown({ readings }) {
   )
 }
 
-export default function ReportSummary({ type, date, detailed = false }) {
+export default function ReportSummary({ type, date, detailed = false, patientId, onDenied }) {
   const [report, setReport] = useState(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -40,16 +40,17 @@ export default function ReportSummary({ type, date, detailed = false }) {
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    getReport(type, date, signal).then(data => {
+    getReport(type, date, signal, patientId).then(data => {
       if (!signal.aborted) setReport(data)
     }).catch(reason => {
       if (signal.aborted) return
       const response = reason.response
+      if (onDenied && response?.status === 403) return onDenied()
       setError(response?.status === 400 ? response.data.error
         : 'Could not load your summary. Check your connection and try again.')
     })
     return () => controller.abort()
-  }, [type, date, attempt])
+  }, [type, date, attempt, patientId, onDenied])
 
   if (error) {
     return (

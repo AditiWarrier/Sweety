@@ -39,7 +39,7 @@ export function report(type) {
       return res.status(400).json({ error: 'The previous month is outside the supported date range.' })
     }
     const daily = type === 'daily'
-    const params = [req.user.id, range.start_date, range.end_date]
+    const params = [req.patientId ?? req.user.id, range.start_date, range.end_date]
     if (daily) params.push(Object.keys(slots))
 
     const { rows: [summary] } = await pool.query(

@@ -16,6 +16,7 @@ export function today() {
 
 export const diaryDateKey = 'sweety.diaryDate'
 export const reportKey = 'sweety.report'
+export const doctorReportKey = 'sweety.doctorReport'
 
 export function restoreSelection(key, userId, currentDay) {
   const fallback = { date: currentDay }

@@ -15,11 +15,11 @@ export async function listReadings(req, res) {
     const error = dateError(date)
     if (error) return res.status(400).json({ error })
   }
-  const params = [req.user.id, date ?? null, Object.keys(slots)]
+  const params = [req.patientId ?? req.user.id, date ?? null, Object.keys(slots)]
   const matching = `FROM public.glucose_readings
                     WHERE user_id = $1 AND ($2::date IS NULL OR reading_date = $2)`
   const order = 'ORDER BY reading_date DESC, array_position($3::text[], slot), id'
-  if (page === undefined && limit === undefined) {
+  if (!req.patientId && page === undefined && limit === undefined) {
     const { rows } = await pool.query(`SELECT ${fields} ${matching} ${order}`, params)
     return res.json(rows)
   }

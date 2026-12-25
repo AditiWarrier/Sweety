@@ -4,25 +4,27 @@ import DateNavigation from '../components/DateNavigation'
 import ReportSummary from '../components/ReportSummary'
 import { useAuth } from '../context/AuthContext'
 import useToday from '../hooks/useToday'
-import { reportKey, restoreSelection } from './diary'
+import { doctorReportKey, reportKey, restoreSelection } from './diary'
 
-export default function Reports() {
+export default function Reports({ patientId, onDenied }) {
   const { user } = useAuth()
   const currentDay = useToday()
+  const storageKey = patientId ? doctorReportKey : reportKey
   const [{ date, type }, setSelection] = useState(() => {
-    const saved = restoreSelection(reportKey, user.id, currentDay)
+    const saved = restoreSelection(storageKey, user.id, currentDay)
+    if (patientId && saved.patientId !== patientId) return { date: currentDay, type: 'daily' }
     const valid = typeof saved.type === 'string' && Object.hasOwn(reportTypes, saved.type)
     return { date: saved.date, type: valid ? saved.type : 'daily' }
   })
 
   useEffect(() => {
-    sessionStorage.setItem(reportKey, JSON.stringify({ userId: user.id, date, type }))
-  }, [user.id, date, type])
+    sessionStorage.setItem(storageKey, JSON.stringify({ userId: user.id, patientId, date, type }))
+  }, [storageKey, user.id, date, type, patientId])
 
   return (
     <>
       <div className="page-heading">
-        <h1>Reports</h1>
+        {patientId ? <h2>Reports</h2> : <h1>Reports</h1>}
         <DateNavigation label="Report date" day={date} currentDay={currentDay}
           onChange={day => setSelection({ date: day, type })} />
       </div>
@@ -43,7 +45,7 @@ export default function Reports() {
           : type === 'month_to_date' ? 'From the first day of the month through the selected date.'
             : 'Readings for the selected day.'}
       </p>
-      <ReportSummary key={type + date} type={type} date={date} detailed />
+      <ReportSummary key={type + date} type={type} date={date} patientId={patientId} onDenied={onDenied} detailed />
     </>
   )
 }

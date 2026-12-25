@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getReadingHistory, readingError } from '../api/readings'
 import { displayDate, slots } from '../pages/diary'
 
-export default function ReadingHistory({ revision }) {
+export default function ReadingHistory({ revision = 0, patientId, onDenied }) {
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
   const [retry, setRetry] = useState(0)
@@ -26,16 +26,18 @@ export default function ReadingHistory({ revision }) {
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    getReadingHistory(page, limit, signal).then(data => {
+    getReadingHistory(page, limit, signal, patientId).then(data => {
       if (signal.aborted) return
       const lastPage = Math.max(1, data.pagination.totalPages)
       if (page > lastPage) setPage(lastPage)
       else setResult({ key: requestKey, ...data })
     }).catch(error => {
-      if (!signal.aborted) setResult({ key: requestKey, error: readingError(error) })
+      if (signal.aborted) return
+      if (onDenied && error.response?.status === 403) return onDenied()
+      setResult({ key: requestKey, error: readingError(error) })
     })
     return () => controller.abort()
-  }, [page, limit, requestKey])
+  }, [page, limit, requestKey, patientId, onDenied])
 
   return (
     <section ref={section} aria-labelledby="history-title" className="mt-section" style={{ minHeight: reserved?.visible }}>

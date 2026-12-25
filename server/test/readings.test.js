@@ -14,7 +14,8 @@ test('health, registration, bcrypt, login and protected profile', async () => {
   assert.deepEqual(await health.json(), { status: 'ok' })
   const { token, ...user } = alice
   assert.equal(user.email, 'alice@example.invalid')
-  assert.deepEqual(Object.keys(user).sort(), ['created_at', 'email', 'id', 'name'])
+  assert.deepEqual(Object.keys(user).sort(), ['created_at', 'email', 'id', 'name', 'role'])
+  assert.equal(user.role, 'patient')
   const { rows: [row] } = await pool.query('SELECT password_hash FROM public.users WHERE id=$1', [user.id])
   assert.equal(bcrypt.getRounds(row.password_hash), 12)
   assert(await bcrypt.compare(password, row.password_hash))

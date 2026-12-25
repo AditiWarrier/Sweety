@@ -53,6 +53,15 @@ test('demo seed lifecycle on an isolated database', async t => {
 
   const first = runSeed()
   const { user, token } = await check('POST', '/auth/login', null, { email, password }, 200)
+  const doctorEmail = 'sweety.doctor@example.com'
+  const doctor = await check('POST', '/auth/login', null, { email: doctorEmail, password: 'SweetyDoctor123!' }, 200)
+  await t.test('demo doctor hash and initial consent', async () => {
+    assert.equal(doctor.user.role, 'doctor')
+    const hash = (await pool.query('SELECT password_hash FROM public.users WHERE id=$1', [doctor.user.id])).rows[0].password_hash
+    assert.equal(bcrypt.getRounds(hash), 12)
+    assert(await bcrypt.compare('SweetyDoctor123!', hash))
+    assert.deepEqual(await check('GET', '/doctor/patients', doctor.token, null, 200), [{ id: user.id, name: user.name }])
+  })
   const readings = await check('GET', '/readings', token, null, 200)
 
   await t.test('demo login, bcrypt cost and preservation of other users and readings', async () => {
@@ -62,7 +71,7 @@ test('demo seed lifecycle on an isolated database', async t => {
     assert.equal(bcrypt.getRounds(row.password_hash), 12)
     assert(await bcrypt.compare(password, row.password_hash))
     const after = await snapshot()
-    assert.deepEqual(after.users.filter(u => u.id !== user.id), before.users)
+    assert.deepEqual(after.users.filter(u => u.id !== user.id && u.id !== doctor.user.id), before.users)
     assert.deepEqual(after.readings.slice(0, before.readings.length), before.readings)
     assert.equal(after.readings.length, before.readings.length + readings.length)
     assert(!first.stdout.includes(password))
@@ -111,6 +120,17 @@ test('demo seed lifecycle on an isolated database', async t => {
     const edited = await snapshot()
     assert.match(runSeed().stdout, /added 0 readings/)
     assert.deepEqual(await snapshot(), edited)
+  })
+
+  await t.test('repeat seed respects revocation and refuses a patient at the doctor email', async () => {
+    await check('DELETE', '/doctors/' + doctor.user.id, token, null, 200)
+    runSeed()
+    assert.deepEqual(await check('GET', '/doctor/patients', doctor.token, null, 200), [])
+    await pool.query("UPDATE public.users SET role='patient' WHERE id=$1", [doctor.user.id])
+    const original = await snapshot()
+    assert.match(runSeed(1).stderr, /Demo email already exists/)
+    assert.deepEqual(await snapshot(), original)
+    await pool.query("UPDATE public.users SET role='doctor' WHERE id=$1", [doctor.user.id])
   })
 
   await t.test('conflicting credentials stop the command without changing any rows', async () => {
