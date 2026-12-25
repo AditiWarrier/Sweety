@@ -59,60 +59,64 @@ export default function Dashboard() {
 
   return (
     <>
-      <div className="flex items-center justify-between flex-wrap gap-4">
+      <div className="page-heading">
         <div className="min-w-0">
           <p className="text-muted mb-1 break-words">Welcome, {user.name}</p>
           <h1>Glucose diary</h1>
         </div>
-        <button className="primary" onClick={() => setAction({})} disabled={!readings}>
-          <span aria-hidden="true" className="text-xl">+</span> Add reading
-        </button>
-      </div>
-      <DateNavigation label="Diary date" day={day} currentDay={currentDay} onChange={refresh} />
-      {message && <p className="mb-4 text-success" role="status">{message}</p>}
-      {error ? (
-        <div className="card">
-          <p role="alert">{error}</p>
-          <button className="diary-link" onClick={() => refresh(day)}>Retry</button>
+        <div className="flex flex-wrap items-center gap-4">
+          <DateNavigation label="Diary date" day={day} currentDay={currentDay} onChange={refresh} />
+          <button className="primary mt-0" onClick={() => setAction({})} disabled={!readings}>
+            <span aria-hidden="true" className="text-xl">+</span> Add reading
+          </button>
         </div>
-      ) : !readings ? <p role="status">Loading readings…</p> : (
-        <section className="card p-0" aria-labelledby="day-heading">
-          <header className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-5 border-b border-divider">
-            <h2 id="day-heading">{displayDate(day)}</h2>
-            <p aria-live="polite" className="text-sm font-medium text-ocean">{readings.length} of 4 recorded</p>
-          </header>
-          <ul className="divide-y divide-divider">
-            {Object.entries(slots).map(([slot, label]) => {
-              const reading = readings.find(row => row.slot === slot)
-              return (
-                <li key={slot} className="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_auto] items-center gap-x-4 px-4 sm:px-6 py-4">
-                  <SlotIcon slot={slot} />
-                  <div>
-                    <h3 className="font-semibold">{label}</h3>
-                    {reading ? (
-                      <p className="text-xl font-medium">{reading.glucose_value} <span className="text-sm text-muted">mg/dL</span></p>
-                    ) : <p className="text-sm text-muted">No reading yet</p>}
-                  </div>
-                  <div className="col-start-2 sm:col-start-3 flex gap-5">
-                    {reading ? (
-                      <>
-                        <button className="diary-link" aria-label={`Edit ${label}`} onClick={() => setAction({ reading })}>Edit</button>
-                        <button className="diary-link text-danger" aria-label={`Delete ${label}`} onClick={() => setAction({ reading, remove: true })}>Delete</button>
-                      </>
-                    ) : (
-                      <button className="diary-link" aria-label={`Add reading for ${label}`} onClick={() => setAction({ slot })}>+ Add reading</button>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+      </div>
+      {message && <p className="mb-4 text-success" role="status">{message}</p>}
+      <div className="grid gap-7 lg:grid-cols-[1.35fr_1fr] xl:gap-10">
+        {error ? (
+          <div className="card">
+            <p role="alert">{error}</p>
+            <button className="diary-link" onClick={() => refresh(day)}>Retry</button>
+          </div>
+        ) : !readings ? <p role="status">Loading readings…</p> : (
+          <section aria-labelledby="day-heading">
+            <header className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 id="day-heading">{displayDate(day)}</h2>
+              <p aria-live="polite" className="text-sm font-medium text-midnight">{readings.length} of 4 recorded</p>
+            </header>
+            <ul className="card p-0 divide-y divide-divider">
+              {Object.entries(slots).map(([slot, label]) => {
+                const reading = readings.find(row => row.slot === slot)
+                return (
+                  <li key={slot} className="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_auto] items-center gap-x-4 px-4 sm:px-6 py-4 lg:py-5">
+                    <SlotIcon slot={slot} />
+                    <div>
+                      <h3 className="font-semibold">{label}</h3>
+                      {reading ? (
+                        <p className="text-xl font-medium">{reading.glucose_value} <span className="text-sm text-muted">mg/dL</span></p>
+                      ) : <p className="text-sm text-muted">No reading yet</p>}
+                    </div>
+                    <div className="col-start-2 sm:col-start-3 flex gap-5">
+                      {reading ? (
+                        <>
+                          <button className="diary-link" aria-label={`Edit ${label}`} onClick={() => setAction({ reading })}>Edit</button>
+                          <button className="diary-link text-danger" aria-label={`Delete ${label}`} onClick={() => setAction({ reading, remove: true })}>Delete</button>
+                        </>
+                      ) : (
+                        <button className="diary-link" aria-label={`Add reading for ${label}`} onClick={() => setAction({ slot })}>+ Add reading</button>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
+        <section className="flex flex-col" aria-labelledby="daily-heading">
+          <h2 id="daily-heading" className="mb-4">Daily summary</h2>
+          <ReportSummary key={revision} date={day} type="daily" />
         </section>
-      )}
-      <section className="mt-section" aria-labelledby="daily-heading">
-        <h2 id="daily-heading" className="mb-4">Daily summary</h2>
-        <ReportSummary key={revision} date={day} type="daily" />
-      </section>
+      </div>
       {action && <ReadingDialog action={action} day={day} readings={readings} today={currentDay}
         onClose={() => setAction(null)} onSaved={refresh} />}
     </>

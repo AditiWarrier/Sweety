@@ -48,11 +48,18 @@
   --spacing-field: 1.125rem;
   --radius-control: 0.75rem;
   --radius-card: 1.25rem;
-  --shadow-card: 0 4px 18px rgb(24 45 69 / 4%);
+  --shadow-card: 0 2px 4px rgb(24 45 69 / 3%), 0 10px 32px rgb(24 45 69 / 5%);
 }
 
 @layer base {
-  body { @apply bg-ivory text-ink font-sans tabular-nums; }
+  body {
+    @apply min-h-dvh bg-ivory text-ink font-sans tabular-nums;
+    background-image:
+      linear-gradient(rgb(245 243 238 / 65%), transparent 13rem),
+      radial-gradient(ellipse 78% 96% at 100% 15%,
+        #79b49b, #a3cdb5 32%, #d5e5d7 63%, var(--color-ivory));
+    background-attachment: fixed;
+  }
   h1, h2 { @apply font-serif font-medium text-midnight tracking-[-0.035em] leading-tight; }
   h1 { @apply text-title; }
   h2 { @apply text-2xl; }
@@ -65,8 +72,12 @@
     @apply px-4 py-2.5 rounded-full font-semibold text-nav hover:text-nav-active aria-[current=page]:bg-mist aria-[current=page]:text-nav-active;
   }
   .diary-link { @apply text-ocean font-semibold text-sm min-h-11 enabled:hover:underline underline-offset-4; }
-  .day-step { @apply size-11 text-2xl text-ocean disabled:opacity-40 disabled:cursor-default; }
-  .card { @apply bg-cream border border-divider shadow-card rounded-card p-6; }
+  .day-step { @apply size-11 rounded-control text-2xl text-ocean enabled:hover:bg-mist disabled:opacity-40 disabled:cursor-default; }
+  .card { @apply bg-cream border border-midnight/10 shadow-card rounded-card p-6; }
+  .page-heading { @apply flex flex-wrap items-center justify-between gap-5 mb-7 lg:mb-9; }
+  @media (prefers-reduced-motion: no-preference) {
+    .primary, .day-step, .control { @apply transition-colors duration-200; }
+  }
   .field-label { @apply block mb-1.5 text-sm font-semibold text-ink; }
   .control {
     @apply block w-full bg-cream h-control px-4 rounded-control border border-line text-base placeholder:text-muted;
@@ -101,7 +112,7 @@
   .reading-lines { width: 100%; height: min(38vh, 24vw); color: #95bed6; }
   .auth main { @apply grid place-items-center px-gutter py-section; }
   .auth-content { @apply w-full max-w-[27rem]; }
-  .intro { @apply mt-2 text-muted; }
+  .intro { @apply mt-2 text-ink; }
   .auth form { @apply mt-section grid gap-field; }
   .switch { @apply text-center mt-6 text-muted; }
   .switch a { @apply text-ocean font-semibold underline-offset-4 underline hover:text-midnight; }

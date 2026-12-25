@@ -4,9 +4,9 @@ import { displayDate, slots } from '../pages/diary'
 
 function Statistic({ label, value, glucose = true }) {
   return (
-    <div className="card p-4 sm:p-5">
-      <dt className="text-muted text-sm font-medium">{label}</dt>
-      <dd className="mt-2 text-2xl font-semibold text-midnight">
+    <div className="card flex flex-col justify-center p-4 sm:p-6 xl:p-8">
+      <dt className="text-muted text-sm sm:text-base font-medium">{label}</dt>
+      <dd className="mt-2 text-2xl sm:text-3xl xl:text-4xl font-semibold text-midnight">
         {value == null ? '—' : glucose ? value.toFixed(1) : value}
         {glucose && value != null && <span className="block sm:inline text-sm font-normal text-muted"> mg/dL</span>}
       </dd>
@@ -18,10 +18,10 @@ function Breakdown({ readings }) {
   return (
     <section className="card mt-section p-4 sm:p-6" aria-labelledby="breakdown-title">
       <h2 id="breakdown-title" className="mb-3">Recorded readings</h2>
-      <dl className="divide-y divide-divider">
+      <dl className="divide-y divide-divider md:flex md:divide-y-0 md:divide-x">
         {readings.map(row => (
-          <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm sm:text-base">
-            <dt>{slots[row.slot]}</dt>
+          <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm sm:text-base md:flex-1 md:flex-col md:items-start md:py-2 md:px-5 first:pl-0">
+            <dt className="text-muted">{slots[row.slot]}</dt>
             <dd className="font-semibold">{row.glucose_value.toFixed(1)} mg/dL</dd>
           </div>
         ))}
@@ -64,7 +64,7 @@ export default function ReportSummary({ type, date, detailed = false }) {
 
   const { start_date, end_date, highest, lowest, average, count } = report
   return (
-    <div aria-live="polite">
+    <div aria-live="polite" className={detailed ? undefined : 'flex-1 flex flex-col'}>
       {detailed && (
         <h2 className="mb-4">
           {displayDate(start_date)}{start_date !== end_date && ` – ${displayDate(end_date)}`}
@@ -74,7 +74,7 @@ export default function ReportSummary({ type, date, detailed = false }) {
         <p className="card text-muted">No glucose readings recorded for this period. Your summary will appear once readings are available.</p>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <dl className={`grid grid-cols-2 gap-3 sm:gap-5 ${detailed ? 'md:grid-cols-4' : 'flex-1'}`}>
             <Statistic label="Highest" value={highest} />
             <Statistic label="Lowest" value={lowest} />
             <Statistic label="Average" value={average} />

@@ -21,9 +21,11 @@ export default function Reports() {
 
   return (
     <>
-      <h1>Reports</h1>
-      <DateNavigation label="Report date" day={date} currentDay={currentDay}
-        onChange={day => setSelection({ date: day, type })} />
+      <div className="page-heading">
+        <h1>Reports</h1>
+        <DateNavigation label="Report date" day={date} currentDay={currentDay}
+          onChange={day => setSelection({ date: day, type })} />
+      </div>
       <fieldset className="flex flex-wrap gap-1 bg-mist p-1 rounded-control w-fit text-sm font-semibold">
         <legend className="sr-only">Report type</legend>
         {Object.entries(reportTypes).map(([key, label]) => (
@@ -36,7 +38,7 @@ export default function Reports() {
           </label>
         ))}
       </fieldset>
-      <p className="text-sm text-muted mt-3 mb-7">
+      <p className="text-sm text-ink mt-3 mb-7">
         {type === 'monthly' ? 'Monthly covers the entire calendar month before the selected date.'
           : type === 'month_to_date' ? 'From the first day of the month through the selected date.'
             : 'Readings for the selected day.'}
