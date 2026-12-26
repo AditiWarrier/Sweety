@@ -190,7 +190,7 @@ Backend tests use disposable PostgreSQL clusters and Redis containers on separat
 
 [Frontend tests](client/TESTING.md) exercise real routes and interactions in jsdom with mocked HTTP responses. No services are needed.
 
-**Verified baseline** — 55 backend and 19 frontend tests passed (74 total). Separate browser checks covered integration, charts, responsive layouts and scroll stability. The temporary browser scripts are outside the committed suites.
+**Verified baseline** — 55 backend and 21 frontend tests passed (76 total). Separate browser checks covered integration, charts, responsive layouts and scroll stability. The temporary browser scripts are outside the committed suites.
 
 ## 7. Features
 

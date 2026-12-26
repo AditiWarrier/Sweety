@@ -104,12 +104,18 @@
     @apply bg-midnight text-cream flex flex-col items-start;
     padding-top: clamp(2.5rem, 7vh, 6rem);
   }
-  .identity > :not(svg) { margin-inline: clamp(2rem, 6vw, 7rem); }
+  .identity > :not(.auth-photo) { margin-inline: clamp(2rem, 6vw, 7rem); }
   .brand-copy { @apply my-auto py-10; }
   .tagline { @apply font-serif text-display leading-[1.1] tracking-[-0.04em]; }
   .tagline em { @apply text-mist; }
   .brand-copy p + p { @apply mt-6 text-mist leading-relaxed max-w-[35ch] lg:text-lg; }
-  .reading-lines { width: 100%; height: min(38vh, 24vw); color: #95bed6; }
+  .auth-photo {
+    width: 100%;
+    height: clamp(21vw, 38vh, 24vw);
+    background-size: cover;
+    background-position: center 51%;
+    mask-image: linear-gradient(transparent, rgb(0 0 0 / 85%) 28%, black 55%);
+  }
   .auth main { @apply grid place-items-center px-gutter py-section; }
   .auth-content { @apply w-full max-w-[27rem]; }
   .intro { @apply mt-2 text-ink; }
@@ -124,7 +130,11 @@
     .identity { @apply relative py-6 px-gutter; }
     .identity .wordmark { @apply mx-0 text-[1.75rem]; }
     .brand-copy { display: none; }
-    .reading-lines { @apply absolute right-0 top-0 w-[46%] h-full; mask-image: linear-gradient(to right, transparent, black 45%); }
+    .auth-photo {
+      @apply absolute right-0 top-0 w-[46%] h-full;
+      max-width: 11rem;
+      mask-image: linear-gradient(to right, transparent, black 20%);
+    }
     .auth main { @apply pt-9; }
   }
 }

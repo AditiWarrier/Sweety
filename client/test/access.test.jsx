@@ -43,6 +43,38 @@ test('doctor retries an unavailable patient list and sees no patient data withou
   expect(screen.queryByRole('table')).toBeNull()
 })
 
+test('overview follows refreshed grants and disappears when a patient is selected', async () => {
+  const list = vi.fn().mockReturnValueOnce([patient]).mockReturnValue([patient, { id: 3, name: 'Sam' }])
+  const { user } = openApp('/doctor', { ...authorized, 'get /doctor/patients': list }, doctor)
+  expect(await screen.findByText('1')).toBeVisible()
+  await user.click(button('Refresh patients'))
+  expect(await screen.findByText('2')).toBeVisible()
+  expect(screen.getByText("Your patients' insights await")).toBeVisible()
+  await user.selectOptions(field(/Authorized patient/), '1')
+  await screen.findByRole('table')
+  expect(screen.queryByText('Authorized patients')).toBeNull()
+  expect(screen.queryByText('Select a patient')).toBeNull()
+  await user.selectOptions(field(/Authorized patient/), '')
+  expect(screen.getByText('2')).toBeVisible()
+  expect(screen.queryByRole('table')).toBeNull()
+})
+
+test('only a confirmed empty list shows zero and explains how to grant access', async () => {
+  const list = Promise.withResolvers()
+  const { user } = openApp('/doctor', {
+    'get /doctor/patients': vi.fn().mockReturnValueOnce(list.promise).mockReturnValue([]),
+  }, doctor)
+  await screen.findByText(/Loading patients/)
+  expect(screen.queryByText('0')).toBeNull()
+  list.reject(new Error('offline'))
+  await screen.findByText('Could not load patients.')
+  expect(screen.queryByText('0')).toBeNull()
+  await user.click(button('Retry'))
+  expect(await screen.findByText('0')).toBeVisible()
+  expect(screen.getByText(/Patients must grant access/)).toBeVisible()
+  expect(screen.queryByText("Your patients' insights await")).toBeNull()
+})
+
 test('read-only reports and history restore only after fresh authorization', async () => {
   const previousDay = { ...empty, selected_date: '2026-03-02', start_date: '2026-03-02', end_date: '2026-03-02' }
   const routes = {
