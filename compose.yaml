@@ -1,0 +1,147 @@
+x-database: &database
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGDATABASE: ${POSTGRES_DB:?Set POSTGRES_DB}
+  PGUSER: ${POSTGRES_USER:?Set POSTGRES_USER}
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Generate POSTGRES_PASSWORD in .env.compose}
+  APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
+
+x-server: &server
+  image: ${COMPOSE_PROJECT_NAME}-server:local
+  pull_policy: never
+  networks: [private]
+  init: true
+  stop_grace_period: 30s
+
+x-ready: &ready
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  init:
+    condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:18.7-bookworm
+    restart: unless-stopped
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        [ "$${#POSTGRES_PASSWORD}" -ge 24 ] || { echo "Generate a longer POSTGRES_PASSWORD" >&2; exit 1; }
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+
+  redis:
+    image: redis:7.4.12-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  init:
+    <<: *server
+    build: ./server
+    environment: *database
+    command: ["node", "db/init.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *server
+    restart: unless-stopped
+    depends_on: *ready
+    command:
+      - sh
+      - -ec
+      - |
+        [ "$${#JWT_SECRET}" -ge 32 ] || { echo "Generate a longer JWT_SECRET" >&2; exit 1; }
+        exec node index.js
+    environment:
+      <<: *database
+      NODE_ENV: ${API_NODE_ENV:-production}
+      JWT_SECRET: ${JWT_SECRET:?Generate JWT_SECRET in .env.compose}
+      REDIS_URL: redis://redis:6379
+      REPORT_CACHE_TTL: ${REPORT_CACHE_TTL:-300}
+      REPORT_CACHE_DEBUG: ${REPORT_CACHE_DEBUG:-false}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *server
+    restart: unless-stopped
+    depends_on: *ready
+    command: ["node", "worker.js"]
+    environment:
+      <<: *database
+      REDIS_URL: redis://redis:6379
+      REMINDER_TIME: "${REMINDER_TIME:-21:00}"
+      REMINDER_QUEUE: ${REMINDER_QUEUE:-sweety-reminders}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - --input-type=module
+        - -e
+        - |
+          import { reminderConfig, reminderQueue } from './reminderQueue.js'
+          const queue = reminderQueue(reminderConfig())
+          const workers = await queue.getWorkers()
+          const schedule = await queue.getJobScheduler('sweety-daily-reminders')
+          await queue.close()
+          if (!workers.length || !schedule) process.exitCode = 1
+      interval: 20s
+      start_interval: 3s
+      start_period: 15s
+      timeout: 6s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./client
+      args:
+        APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge, private]
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  edge:
+  private:
+    internal: true
+
+volumes:
+  pgdata:
+  redisdata:

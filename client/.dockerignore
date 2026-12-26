@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+!nginx.conf
+!src/**/*.js
+!src/**/*.jsx
+!src/**/*.css
+**/*.test.*
+**/*.tmp.*
+**/node_modules
